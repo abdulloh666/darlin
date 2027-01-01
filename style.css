@@ -97,3 +97,4 @@ header.open::before{opacity:1;visibility:visible}header.open nav,header.open #en
 header h1{display:flex;align-items:center;gap:10px}h1 img{border-radius:7px;flex:none}@media(max-width:620px){header h1{gap:8px}h1 img{width:26px;height:26px}}
 #find:empty{display:none}#find{margin:8px 0 0;color:var(--mut)}#whois{margin-top:10px;flex-wrap:wrap}
 #whois span{flex-basis:100%}#whois{padding:12px 14px}
+.fin{background:var(--p2);border-radius:10px;padding:12px 14px;margin:0 0 14px}

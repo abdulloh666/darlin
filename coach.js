@@ -211,3 +211,33 @@ export function whyBest(fen, lines, pct, prev) {
   }
   t.push(`After ${say(m)}, ${S} is ${standing(now)}.`); return t.join(' ');
 }
+
+// How a finished game ended: `s` for lists, `t` as a sentence, `calm` when the board itself doesn't show it. Null for unfinished games.
+export function ending(g, moves) {
+  if (!moves.length || !/^(1-0|0-1|1\/2-1\/2)$/.test(g.result)) return null;
+  const end = new Chess(moves.at(-1).after), tag = k => (g.pgn.match(new RegExp(`\\[${k} "([^"]*)"`)) || [])[1] || '', T = tag('Termination').toLowerCase(), lichess = /lichess\.org/i.test(tag('Site'));
+  const on = (s, t) => ({ s, t, calm: false }), off = (s, t) => ({ s, t, calm: true });
+  if (g.result === '1/2-1/2') {
+    const spot = f => f.split(' ').slice(0, 4).join(' '), last = spot(end.fen()), seen = [moves[0].before, ...moves.map(m => m.after)].filter(f => spot(f) === last).length;
+    if (end.isStalemate()) return on('by stalemate', 'The side to move had no legal move and was not in check.');
+    if (/timeout|time forfeit/.test(T)) return off('time ran out', 'One player ran out of time, but the other did not have enough pieces left to give checkmate, so it is a draw.');
+    if (/agreement/.test(T)) return off('by agreement', 'Both players agreed to a draw.');
+    if (/insufficient/.test(T) || end.isInsufficientMaterial()) return off('not enough pieces', 'Neither side had enough pieces left to give checkmate.');
+    if (/repetition/.test(T) || seen >= 3) return off('by repetition', 'The same position came up three times.');
+    if (/50|fifty/.test(T) || +end.fen().split(' ')[4] >= 100) return off('by the 50-move rule', 'There were 50 moves in a row without a capture or a PAWN move.');
+    return off('', lichess && T === 'normal' ? 'The players most likely agreed to a draw. The game file does not say it exactly.' : 'The game file does not say why it was a draw.');
+  }
+  const loser = g.result === '1-0' ? 'b' : 'w', you = loser === g.you, L = you ? 'You' : (loser === 'w' ? g.white : g.black) || 'Your opponent', o = you ? 'you' : 'opponent';
+  if (end.isCheckmate()) return on('by checkmate', `${L} got checkmated.`);
+  if (/resign/.test(T)) return off(`${o} resigned`, `${L} resigned, which means giving up the game.`);
+  if (/on time|time forfeit|timeout/.test(T)) return off(`${o} ran out of time`, `${L} ran out of time.`);
+  if (/abandon/.test(T)) return off(`${o} left the game`, `${L} left the game or lost connection and did not come back in time.`);
+  if (/rules infraction/.test(T)) return off('rules broken', `${L} lost for breaking the site's rules.`);
+  if (lichess && T === 'normal') return off(`${o} resigned`, `${L} most likely resigned. There was no checkmate, and the clock did not run out.`);
+  return off('', 'There was no checkmate, and the game file does not say why it ended.');
+}
+// Who was ahead on the board when such a game stopped. w is White's winning chance, 0 to 100.
+export function atEnd(g, w) {
+  const s = g.you === 'w' ? w : 100 - w, k = standing(Math.max(s, 100 - s)), them = (g.you === 'w' ? g.black : g.white) || 'your opponent';
+  return `On the board, ${k === 'about equal' ? 'the position was about equal' : s > 50 ? `you were ${k}` : `${them} was ${k}`} at that point.`;
+}

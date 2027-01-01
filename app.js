@@ -4,7 +4,7 @@ import { badge } from './badges.js';
 import { ORDER, unpack, readBoard, seat, mover, toFen, problem } from './scan.js';
 import { engine, ENGINES } from './engine.js';
 import { loadGames, games, getGame, saveGame, deleteGame, connect, sync } from './store.js';
-import { whyBest, purpose, up, title, say as words } from './coach.js';
+import { whyBest, purpose, up, title, ending, atEnd, say as words } from './coach.js';
 import { LABEL, ERR, winPct, evalText, pvSan, terminal, classify, analyse, VERSION } from './review.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
@@ -54,6 +54,12 @@ function hist(g) { // verbose moves, parsed once
 const fenAt = (g, p) => p ? hist(g).moves[p - 1].after : hist(g).start;
 const who = (g, c) => (c === 'w' ? g.white : g.black) || (c === 'w' ? 'White' : 'Black');
 const outcome = g => g.result === '1/2-1/2' ? 'Draw' : g.result === '1-0' ? (g.you === 'w' ? 'Win' : 'Loss') : g.result === '0-1' ? (g.you === 'b' ? 'Win' : 'Loss') : 'Unfinished';
+const fin = g => ending(g, hist(g).moves);
+const short = g => { const s = fin(g)?.s; return s ? ', ' + esc(s) : ''; };
+function finBox(g) { // why the game stopped, when the last position doesn't show it
+  const f = fin(g); if (!f?.calm) return ''; const p = g.review?.pos.at(-1);
+  return `<p class="fin"><b>${{ Win: 'You won.', Loss: 'You lost.', Draw: 'Draw.' }[outcome(g)]}</b> ${esc(f.t)}${p?.cp != null ? ' ' + esc(atEnd(g, winPct(p.cp))) : ''}</p>`;
+}
 function split(text) { // one string per game in a PGN file
   text = text.replace(/\r/g, '').trim(); if (!text) return [];
   return text.split(/\n(?=\[Event\s)/).map(s => s.trim()).filter(Boolean);
@@ -163,7 +169,7 @@ function step() { endDemo(); // redraw only what depends on the current move
   const N = $('#note'), lines = `<div id="lines"></div>`;
   if (!st.ply && R) N.innerHTML = report(g);
   else if (!st.ply) N.innerHTML = `<div class="head"><div><h2>${esc(who(g, 'w'))} vs ${esc(who(g, 'b'))}</h2><small>${[g.result !== '*' && g.result, g.date].filter(Boolean).map(esc).join(', ')}</small></div></div><p>${R?.opening ? esc(R.opening[1]) + '. ' : ''}Step through with the buttons or the arrow keys.</p>${lines}`;
-  else N.innerHTML = `<div class="head">${h[i].san.endsWith('#') ? badge('mate') : stale(h[i]) ? badge('stalemate') : m ? badge(m.k) : ''}<div><h2>${title(h[i])}</h2><small>Move ${h[i].before.split(' ')[5]}. ${h[i].san.endsWith('#') ? `Checkmate, ${h[i].color === 'w' ? 'White' : 'Black'} wins` : stale(h[i]) ? 'Stalemate, draw' + (m && ERR.includes(m.k) ? `. ${LABEL[m.k][1]}` : '') : m ? LABEL[m.k][1] : 'Not reviewed yet'}</small></div><output id="ev">${h[i].san.endsWith('#') ? '' : evalText(pos)}</output></div>${m && !h[i].san.endsWith('#') ? `<p>${esc(m.note)}</p>` : ''}${m && ERR.includes(m.k) ? `<div class="row">${mine(g, i) ? '<button data-a="retry" class="go">Try it yourself</button>' : ''}<button data-a="why">Show why</button><button data-a="best">Show best line</button></div>` : ''}${h[i].san.endsWith('#') ? '' : `<div class="row">${m && !ERR.includes(m.k) && !['best', 'book', 'forced'].includes(m.k) && prevPos.lines[0]?.pv[0] !== m.uci ? '<button data-a="best" class="txt" style="padding-left:0">Show best line</button>' : ''}<button data-a="live" class="txt" style="padding-left:0">${prefs.live ? 'Hide engine lines' : 'Show engine lines'}</button></div>`}${lines}`;
+  else N.innerHTML = `<div class="head">${h[i].san.endsWith('#') ? badge('mate') : stale(h[i]) ? badge('stalemate') : m ? badge(m.k) : ''}<div><h2>${title(h[i])}</h2><small>Move ${h[i].before.split(' ')[5]}. ${h[i].san.endsWith('#') ? `Checkmate, ${h[i].color === 'w' ? 'White' : 'Black'} wins` : stale(h[i]) ? 'Stalemate, draw' + (m && ERR.includes(m.k) ? `. ${LABEL[m.k][1]}` : '') : m ? LABEL[m.k][1] : 'Not reviewed yet'}</small></div><output id="ev">${h[i].san.endsWith('#') ? '' : evalText(pos)}</output></div>${st.ply === h.length ? finBox(g) : ''}${m && !h[i].san.endsWith('#') ? `<p>${esc(m.note)}</p>` : ''}${m && ERR.includes(m.k) ? `<div class="row">${mine(g, i) ? '<button data-a="retry" class="go">Try it yourself</button>' : ''}<button data-a="why">Show why</button><button data-a="best">Show best line</button></div>` : ''}${h[i].san.endsWith('#') ? '' : `<div class="row">${m && !ERR.includes(m.k) && !['best', 'book', 'forced'].includes(m.k) && prevPos.lines[0]?.pv[0] !== m.uci ? '<button data-a="best" class="txt" style="padding-left:0">Show best line</button>' : ''}<button data-a="live" class="txt" style="padding-left:0">${prefs.live ? 'Hide engine lines' : 'Show engine lines'}</button></div>`}${lines}`;
   if (prefs.live && busy?.id !== g.id) watch(fen, l => { const el = $('#lines'); if (!el || st.tab !== 'review') return; el.innerHTML = l[0].pv.length ? l.map(x => pvHtml(fen, x)).join('') + `<small class="mut">${esc(engine.name)}, depth ${l[0].depth}</small>` : '<p>The game is over here.</p>'; });
   else watch(null);
   for (const b of document.querySelectorAll('#moves button')) { const on = +b.dataset.ply === st.ply; if (on) { b.setAttribute('aria-current', 'true'); const p = $('#moves'); if (b.offsetTop < p.scrollTop + 10 || b.offsetTop > p.scrollTop + p.clientHeight - 50) p.scrollTop = b.offsetTop - p.clientHeight / 2; } else b.removeAttribute('aria-current'); }
@@ -194,7 +200,7 @@ function report(g) {
   const R = g.review, h = hist(g).moves, P = {}; R.moves.forEach((m, i) => { const p = (P[m.phase] ||= { w: [], b: [] }); p[h[i].color].push(m.acc); });
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) + '%' : '–', out = R.moves.findIndex(m => m.k !== 'book'), big = errs(g).sort((a, b) => b.m.loss - a.m.loss)[0], first = errs(g).find(x => mine(g, x.i) && x.m.k !== 'inaccuracy');
   const res = { Win: 'You won', Loss: 'You lost', Draw: 'Draw', Unfinished: 'Unfinished game' }[outcome(g)], turn = big && (big.m.note.match(/position goes from (.+? to .+?)\./) || [])[1];
-  return `<div class="head"><div><h2>${g.name ? esc(g.name) : 'Game report'}</h2><small>${res}${g.date ? ', ' + esc(g.date) : ''}</small></div></div>
+  return `<div class="head"><div><h2>${g.name ? esc(g.name) : 'Game report'}</h2><small>${res}${short(g)}${g.date ? ', ' + esc(g.date) : ''}</small></div></div>${finBox(g)}
   <div class="two">${['w', 'b'].map(c => `<div><span>${esc(who(g, c))}</span><b>${R.acc[c] ?? '–'}${R.acc[c] == null ? '' : '%'}</b><span>accuracy as ${c === 'w' ? 'White' : 'Black'}</span></div>`).join('')}</div>
   <p>${R.opening ? `Opening: ${esc(R.opening[1])}. ` : ''}${out > 0 ? `The first move outside known theory was ${num(h[out])}. ` : ''}${big ? `The game turned most on <b>${num(h[big.i])}</b>${turn ? `, when ${mine(g, big.i) ? 'your' : 'your opponent\'s'} position went from ${turn}` : ''}.` : 'Neither side made a serious mistake.'}</p>
   <table><tr><th>Average by phase</th><th>White</th><th>Black</th></tr>${['opening', 'middlegame', 'endgame'].filter(p => P[p]).map(p => `<tr><td>${p[0].toUpperCase() + p.slice(1)}</td><td>${avg(P[p].w)}</td><td>${avg(P[p].b)}</td></tr>`).join('')}</table>
@@ -322,7 +328,7 @@ function gameMenu(g) {
 }
 function gameRow(g, sel) {
   const res = outcome(g), n = errs(g).filter(x => mine(g, x.i) && x.m.k !== 'inaccuracy').length, pair = `${esc(who(g, 'w'))} vs ${esc(who(g, 'b'))}`, names = g.name ? esc(g.name) : pair;
-  const info = `<span class="res ${res.toLowerCase()}">${res}</span><span class="nm">${names}<small>${g.name ? pair + '. ' : ''}As ${g.you === 'w' ? 'White' : 'Black'}${g.date ? ', ' + esc(g.date) : ''}${g.review?.opening ? '. ' + esc(g.review.opening[1]) : ''}</small></span><span class="sc">${g.review ? `<b>${g.review.acc[g.you] ?? '–'}%</b><small>${n ? plural(n).replace('game', 'mistake') : 'No mistakes'}</small>` : `<small>${waitText(g)}</small>`}</span>`;
+  const info = `<span class="res ${res.toLowerCase()}">${res}</span><span class="nm">${names}<small>${g.name ? pair + '. ' : ''}${fin(g)?.s ? up(esc(fin(g).s)) + '. ' : ''}As ${g.you === 'w' ? 'White' : 'Black'}${g.date ? ', ' + esc(g.date) : ''}${g.review?.opening ? '. ' + esc(g.review.opening[1]) : ''}</small></span><span class="sc">${g.review ? `<b>${g.review.acc[g.you] ?? '–'}%</b><small>${n ? plural(n).replace('game', 'mistake') : 'No mistakes'}</small>` : `<small>${waitText(g)}</small>`}</span>`;
   return sel ? `<label class="game pick"><input type="checkbox" data-pick="${g.id}"${picked.has(g.id) ? ' checked' : ''}>${info}</label>`
     : edit?.id === g.id ? `<div class="game ren" id="ren"><label for="newname">Name for this game</label><input id="newname" maxlength="60" autocomplete="off" value="${esc(edit.text)}" placeholder="${pair}"><button class="go" data-a="name">Save</button><button data-a="noname">Cancel</button><p class="mut">Leave it empty to show the players' names.</p></div>`
     : `<div class="game"><button class="open" data-open="${g.id}">${info}</button><button class="dots" data-opt="${g.id}" aria-expanded="${st.del === g.id}" aria-label="Options for ${names}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>${st.del === g.id ? gameMenu(g) : ''}</div>`;
@@ -564,7 +570,7 @@ const act = {
   ingame: () => openGame(prac.id, prac.i + 1), again() { for (const g of games()) if (Object.keys(g.practice || {}).length) { g.practice = {}; saveGame(g); } nextPuzzle(); viewPractice(); },
   takeback() { botJob?.cancel(); const mineTurn = playPos().turn() === play.you; if (play.moves.length > (play.you === 'b' ? 1 : 0)) play = { ...play, moves: play.moves.slice(0, mineTurn ? -2 : -1) }; sound(); viewPlay(); reply(); },
   resign() { botJob?.cancel(); play.end = play.you === 'w' ? '0-1' : '1-0'; viewPlay(); sound('end'); },
-  saveplay() { const c = playPos(), d = new Date(), p = n => String(n).padStart(2, '0'), bot = 'Stockfish, ' + LEVELS[play.level][0]; c.setHeader('White', play.you === 'w' ? 'You' : bot); c.setHeader('Black', play.you === 'b' ? 'You' : bot); c.setHeader('Date', `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`); c.setHeader('Result', over(c)); const { ids } = addPgn(c.pgn(), play.you, 'You'); play = { ...play, moves: [], on: false, end: null }; openGame(ids[0]); if (!getGame(ids[0]).review) enqueue(ids); },
+  saveplay() { const c = playPos(), d = new Date(), p = n => String(n).padStart(2, '0'), bot = 'Stockfish, ' + LEVELS[play.level][0]; c.setHeader('White', play.you === 'w' ? 'You' : bot); c.setHeader('Black', play.you === 'b' ? 'You' : bot); c.setHeader('Date', `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`); c.setHeader('Result', over(c)); if (play.end) c.setHeader('Termination', bot + ' won by resignation'); const { ids } = addPgn(c.pgn(), play.you, 'You'); play = { ...play, moves: [], on: false, end: null }; openGame(ids[0]); if (!getGame(ids[0]).review) enqueue(ids); },
 };
 document.addEventListener('click', fail(e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
