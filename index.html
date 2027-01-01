@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Darlin'</title>
+<meta name="description" content="Review your chess games with Stockfish 19, free and in your browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#13202a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Darlin'"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><button id="burger" aria-label="Menu" aria-expanded="false" aria-controls="tabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1>Darlin'</h1><nav id="tabs"></nav><div id="pick"><button id="brd" class="chip" aria-label="Board colour" title="Board colour" aria-expanded="false" aria-controls="themes"><i></i></button><div id="themes" role="group" aria-label="Board colour" hidden></div></div><button id="snd" class="chip" aria-label="Turn sound off"></button><button id="eng" class="chip" aria-expanded="false" aria-controls="engs"></button><div id="engs" role="group" aria-label="Chess engine" hidden></div></header>
+<main>
+<section id="stage">
+  <div class="side" id="top"></div>
+  <div id="play"><div id="bar" aria-hidden="true"><i></i><b></b></div><div id="board" tabindex="0" role="application"></div></div>
+  <div class="side" id="bot"></div>
+  <div id="ctl"></div>
+</section>
+<section id="panel" aria-live="off"><p class="mut">Loading your games…</p></section>
+</main>
+<div id="say" role="status"></div>
+<footer>Runs Stockfish 19 (GPLv3, <a href="https://github.com/nmrugg/stockfish.js">source</a>), chess.js and the lichess opening list. Screenshot reading also learned the Cburnett and Merida pieces from lichess (GPL).</footer>
+<script type="module" src="app.js"></script></body></html>
