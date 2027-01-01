@@ -2,7 +2,8 @@
 // so a note only says what is true in the position. No engine and no AI here.
 import { Chess } from './chess.js';
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-export const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+// capitals make the pieces easy to spot in an explanation
+export const NAME = { p: 'PAWN', n: 'KNIGHT', b: 'BISHOP', r: 'ROOK', q: 'QUEEN', k: 'KING' };
 const other = c => c === 'w' ? 'b' : 'w', SIDE = { w: 'White', b: 'Black' };
 const obj = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 const at = (c, sq) => { const p = c.get(sq); return p ? `${NAME[p.type]} on ${sq}` : sq; };
@@ -76,13 +77,13 @@ export function purpose(fen, move, prev, phase) {
   if (c.isCheckmate()) return 'is checkmate';
   const out = [], after = c.fen(), loose = see(c, m.to), again = pass(after);
   if (m.promotion) out.push(`promotes to a ${NAME[m.promotion]}`);
-  if (m.san.startsWith('O-O')) out.push('brings the king to safety and the rook into play');
+  if (m.san.startsWith('O-O')) out.push('brings the KING to safety and the ROOK into play');
   if (m.captured && !m.promotion) {
     const net = VAL[m.captured] - loose;
     if (prev?.captured && prev.to === m.to) out.push(`takes back the ${NAME[m.captured]}`);
     else if (net >= VAL[m.captured]) out.push(`wins the ${NAME[m.captured]} for free`);
     else if (net > 0) out.push(`wins material by taking the ${NAME[m.captured]}`);
-    else if (net === 0) out.push(m.piece === m.captured ? `trades ${NAME[m.piece]}s` : `trades the ${NAME[m.piece]} for the ${NAME[m.captured]}`);
+    else if (net === 0) out.push(m.piece === m.captured ? `trades ${NAME[m.piece]}S` : `trades the ${NAME[m.piece]} for the ${NAME[m.captured]}`);
     else out.push(`captures the ${NAME[m.captured]}`);
   }
   const f = fork(c, m.to), pn = !loose && pin(c, m.to);
@@ -99,11 +100,11 @@ export function purpose(fen, move, prev, phase) {
   }
   if (pn) out.push(`pins the ${at(c, pn[0])} to the ${NAME[c.get(pn[1]).type]}`);
   if (HOME[m.piece]?.includes(m.from) && +m.from[1] === (us === 'w' ? 1 : 8)) out.push(`develops the ${NAME[m.piece]}`);
-  if (m.piece === 'r' && !m.captured && openFile(c, m.to) && m.from[0] !== m.to[0]) out.push(`puts the rook on the open ${m.to[0]}-file`);
-  if (m.piece === 'p' && !m.captured && phase !== 'opening' && (us === 'w' ? m.to[1] > 4 : m.to[1] < 5) && passed(c, m.to, us)) out.push('pushes a passed pawn');
+  if (m.piece === 'r' && !m.captured && openFile(c, m.to) && m.from[0] !== m.to[0]) out.push(`puts the ROOK on the open ${m.to[0]}-file`);
+  if (m.piece === 'p' && !m.captured && phase !== 'opening' && (us === 'w' ? m.to[1] > 4 : m.to[1] < 5) && passed(c, m.to, us)) out.push('pushes a passed PAWN');
   if (m.piece === 'p' && phase === 'opening' && 'cde'.includes(m.to[0]) && '45'.includes(m.to[1]) && !m.captured) out.push('takes space in the center');
   const mid = s => Math.abs(s.charCodeAt(0) - 100.5) + Math.abs(s[1] - 4.5);
-  if (m.piece === 'k' && phase === 'endgame' && mid(m.to) < mid(m.from) && !out.length) out.push('brings the king toward the center');
+  if (m.piece === 'k' && phase === 'endgame' && mid(m.to) < mid(m.from) && !out.length) out.push('brings the KING toward the center');
   return out.slice(0, 2).join(' and ');
 }
 
@@ -116,7 +117,7 @@ export function lineGain(fen, pv) {
   for (let i = 0; i < ms.length; i++) { g = balance(new Chess(ms[i].after), side) - start; if (i >= 5 && !ms[i].captured && !ms[i + 1]?.captured) return g; }
   const last = ms.at(-1); return last.captured && last.color === side ? Math.min(g, g - VAL[last.captured]) : g;
 }
-const amount = g => g >= 8 ? 'a queen' : g >= 5 ? 'a rook' : g >= 3 ? 'a piece' : g === 1 ? 'a pawn' : 'material';
+const amount = g => g >= 8 ? 'a QUEEN' : g >= 5 ? 'a ROOK' : g >= 3 ? 'a piece' : g === 1 ? 'a PAWN' : 'material';
 const standing = w => w >= 97 ? 'completely winning' : w >= 80 ? 'winning' : w >= 62 ? 'better' : w > 38 ? 'about equal' : w > 20 ? 'worse' : 'losing';
 export const up = s => s[0].toUpperCase() + s.slice(1);
 // A move in plain words with its code behind it: knight to g6 (Ng6)
@@ -125,6 +126,8 @@ export function say(m) {
   const two = m.piece !== 'p' && /^[A-Z](?:[a-h]|[1-8]|[a-h][1-8])x?[a-h][1-8]/.test(m.san); // two pieces could go there, so say which one
   return `${NAME[m.piece]}${two ? ' from ' + m.from : ''} ${m.captured ? 'takes' : 'to'} ${m.to}${m.promotion ? `, becoming a ${NAME[m.promotion]},` : ''} (${m.san})`;
 }
+// the same for titles, in normal letters
+export const title = m => up(say(m).replace(/[A-Z]{4,}/g, w => w.toLowerCase()));
 const by = m => `the ${NAME[m.piece]} (${m.san})`;
 
 // h: the move. A, B: engine results before and after it. x: {k, before, after, prev, opening, phase, you}

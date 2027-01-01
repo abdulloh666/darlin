@@ -5,7 +5,7 @@ export const LABEL = {
   brilliant: ['!!', 'Brilliant'], great: ['!', 'Great move'], tricky: ['!?', 'Tricky'], best: ['★', 'Best move'], excellent: ['✓', 'Excellent'], good: ['•', 'Good'],
   book: ['B', 'Book'], forced: ['→', 'Only move'], inaccuracy: ['?!', 'Inaccuracy'], mistake: ['?', 'Mistake'], miss: ['✕', 'Missed chance'], blunder: ['??', 'Blunder'],
 };
-export const VERSION = 8; // raise when labels or scores change, so saved reviews are re-scored
+export const VERSION = 9; // raise when labels or scores change, so saved reviews are re-scored
 export const ERR = ['blunder', 'miss', 'mistake', 'inaccuracy'];
 export const epd = fen => fen.split(' ').slice(0, 4).join(' ');
 export const winPct = cp => cp > 90000 ? 100 : cp < -90000 ? 0 : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
