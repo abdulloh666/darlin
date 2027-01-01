@@ -95,3 +95,5 @@ header.open::before{opacity:1;visibility:visible}header.open nav,header.open #en
 @media(max-width:620px){#engs{position:fixed;left:16px;right:auto;top:auto;bottom:72px;width:calc(min(280px,82vw) - 32px)}header:not(.open) #engs{display:none}}
 #engs .why{margin:0;padding:4px}#engs .why span{color:var(--mut);overflow-wrap:anywhere}#engs button.go{background:var(--go);color:var(--goi);text-align:center;font-weight:600}
 header h1{display:flex;align-items:center;gap:10px}h1 img{border-radius:7px;flex:none}@media(max-width:620px){header h1{gap:8px}h1 img{width:26px;height:26px}}
+#find:empty{display:none}#find{margin:8px 0 0;color:var(--mut)}#whois{margin-top:10px;flex-wrap:wrap}
+#whois span{flex-basis:100%}#whois{padding:12px 14px}

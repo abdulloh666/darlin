@@ -214,11 +214,12 @@ function goto(p) { endDemo(); const g = getGame(st.id), h = hist(g).moves; p = M
 /* Adding games has its own page; Games is the folder they are kept in */
 function viewAdd() {
   panel.innerHTML = `<div class="addpage"><button class="txt" data-tab="games" style="padding-left:0">Back to your games</button><div class="card"><h2>Add a game</h2>
-  <label for="pgn">Paste PGN, one game or many</label><textarea id="pgn" placeholder="1. e4 e5 2. Nf3 Nc6 …" spellcheck="false">${esc(st.draft)}</textarea>
+  <label for="pgn">Paste a Chess.com link or a PGN</label><textarea id="pgn" placeholder="https://www.chess.com/game/live/… or 1. e4 e5 2. Nf3 …" spellcheck="false">${esc(st.draft)}</textarea><p id="find" role="status"></p>
+  ${st.who ? `<div id="whois" class="bar"><span><b>Found it.</b> Which player are you?</span><button data-iam="w">${esc(st.who.W)}</button><button data-iam="b">${esc(st.who.B)}</button><button data-iam="x">Neither</button></div>` : ''}
   <div class="row" style="margin:10px 0"><div style="flex:1 1 180px"><label for="me">Your username</label><input id="me" autocomplete="off" value="${esc(prefs.me)}" placeholder="Finds your side for you"></div><div><label for="side">Otherwise I played</label><select id="side"><option value="w">White</option><option value="b"${prefs.side === 'b' ? ' selected' : ''}>Black</option></select></div></div>
   <label for="rating">Your rating</label><input id="rating" type="number" inputmode="numeric" min="100" max="3500" step="1" value="${esc(prefs.rating || '')}" placeholder="For example 900" style="max-width:180px"><p class="mut" style="margin:4px 0 14px">Move labels adjust to it. Ratings inside a game file are used first.</p>
   <div class="row"><button class="go" data-a="add">Add and review</button><button data-a="file">Open PGN file</button><input type="file" id="file" accept=".pgn,.txt,.json,text/plain,application/json" hidden></div>
-  <p class="mut" style="margin-top:12px">On Chess.com, open a finished game, choose Share, then PGN. On Lichess, your profile can export all your games as one PGN file.</p>
+  <p class="mut" style="margin-top:12px">On Chess.com, open a finished game, tap Share and copy the link. You can also paste one or many games as PGN. On Lichess, your profile can export all your games as one PGN file.</p>
   <p class="shotlink"><span>Only have a screenshot? It shows one position, so you get the best move for it.</span><button data-tab="scan">Read a screenshot</button></p>
   <p class="mut">Moving from another device? Paste your Darlin' backup in the box above.</p>
   <label for="speed">Time per position</label><select id="speed">${Object.entries(SPEED).map(([k, v]) => `<option value="${k}"${k === (prefs.speed || 'normal') ? ' selected' : ''}>${v[0]}, ${v[1] / 1000} s</option>`).join('')}</select></div></div>`;
@@ -361,9 +362,43 @@ function restore(text) {
   cache.clear(); st.draft = ''; st.tab = 'games'; st.backup = false; render(); rescore();
   say(`${plural(n)} restored${same ? `, ${same} already here` : ''}${bad ? `, ${bad} could not be read` : ''}`);
 }
+/* A Chess.com link has no moves in it, but a player's finished games are public: find the one with the same number */
+const LINK = /chess\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:analysis\/)?(?:game\/(?:(live|daily)\/)?|(live|daily)\/game\/)(\d{5,})/i;
+const linkIn = text => !/^\s*\[\w+ "/m.test(text) && !/(^|\s)1\.\s*[a-hNO]/.test(text) && text.match(LINK);
+async function ask(path) {
+  let r; try { r = await fetch('https://api.chess.com/pub/player/' + path); } catch { throw Error(window.claude ? 'Links only work on the Darlin\' website, not inside Claude. Paste the PGN here instead' : 'Could not reach Chess.com. Check your connection and try again'); }
+  if (r.status === 404) return null; if (!r.ok) throw Error(`Chess.com did not answer properly (${r.status}). Try again in a minute`); return r.json();
+}
+let finding = null;
+async function fromLink(text, [, a, b, num]) {
+  const kind = (a || b || '').toLowerCase(), names = (text.match(/([\w-]{2,30})\s+vs\.?\s+([\w-]{2,30})/i) || []).slice(1, 3), me = (prefs.me || '').trim(), who = [...new Set([...names, me].filter(n => /^[\w-]{2,30}$/.test(n)).map(n => n.toLowerCase()))];
+  if (!who.length) { say('Type your Chess.com username below, then try again'); return $('#me').focus(); }
+  const F = finding = {}, tell = t => { const e = $('#find'); if (e) e.textContent = t; }; tell('Looking for the game on Chess.com…');
+  try {
+    let hit = null, known = false;
+    for (const n of who) {
+      const months = (await ask(n + '/games/archives'))?.archives; if (!months) continue; known = true;
+      for (const m of months.slice(-36).reverse()) { // newest first. Numbers grow with time, so a month with only older games ends the search
+        const path = m.match(/player\/([\w-]+\/games\/\d{4}\/\d\d)$/)?.[1]; if (!path) continue;
+        const list = ((await ask(path))?.games || []).map(g => ({ g, k: g.url?.match(/(live|daily)\/(\d+)/) })).filter(x => x.k && (!kind || x.k[1] === kind)); if (finding !== F) return;
+        hit = list.find(x => x.k[2] === num)?.g; if (hit || kind && list.length && list.every(x => +x.k[2] < +num)) break;
+      }
+      if (hit) break;
+    }
+    if (!hit) throw Error(!known ? `Chess.com has no player called ${who.join(' or ')}` : names.length ? 'That game is not in the public list yet. New games can take a while to appear, so try later or paste the PGN' : `That game was not found in the games of ${me}. Paste the whole share text with both names, or the PGN`);
+    if (!hit.pgn) throw Error('Chess.com gave no moves for that game');
+    const W = hit.white.username, B = hit.black.username, mineIs = n => n.toLowerCase() === me.toLowerCase();
+    finding = null; tell(''); if (mineIs(W) || mineIs(B)) return add(hit.pgn);
+    st.who = { pgn: hit.pgn, W, B }; st.draft = text; render(); $('[data-iam]').focus({ preventScroll: true }); $('#whois').scrollIntoView({ block: 'nearest' });
+  } catch (e) { if (finding === F) { finding = null; tell(''); say(e.message); } }
+}
+function iam(c) { // c: w, b, or x for somebody else's game
+  const { pgn, W, B } = st.who; st.who = null; if (c !== 'x') { $('#me').value = c === 'w' ? W : B; $('#side').value = c; } add(pgn);
+}
 function add(text) {
   if (/^\s*\{\s*"darlin"/.test(text)) return restore(text);
   setPref('me', $('#me').value.trim()); setPref('side', $('#side').value);
+  const link = linkIn(text); if (link) return finding || fromLink(text, link);
   const { ids, bad } = addPgn(text, $('#side').value, prefs.me);
   if (!ids.length) return say(text.trim() ? 'No standard chess game found in that text' : 'Paste a game first');
   st.draft = ''; if (bad) say(`${ids.length} added, ${bad} could not be read`);
@@ -489,7 +524,7 @@ function viewHome() {
   const row = (tab, title, sub, go) => `<button data-tab="${tab}"${go ? ' class="go"' : ''}><b>${title}</b><span>${sub}</span></button>`;
   panel.innerHTML = `<h2>${hello}${name ? ', ' + esc(name) : ''}</h2>
   <p>Add a game you played, and Stockfish will show you where it turned.</p>
-  <div class="menu">${row('add', 'Add a game', 'Paste a PGN from Chess.com or Lichess', true)}
+  <div class="menu">${row('add', 'Add a game', 'Paste a Chess.com link or a PGN', true)}
   ${all ? row('practice', 'Practise your mistakes', n ? `${n} ready now` : 'All done for now') : ''}
   ${row('play', 'Play Stockfish', play.on && !over(playPos()) ? 'Continue your game' : `Level: ${LEVELS[play.level][0]}`)}</div>`;
 }
@@ -535,7 +570,7 @@ document.addEventListener('click', fail(e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.tool) { scan.tool = scan.tool === d.tool ? null : d.tool; render(); $(`[data-tool="${d.tool}"]`)?.focus({ preventScroll: true }); }
   else if (d.turn) { scan.turn = d.turn; render(); $(`[data-turn="${d.turn}"]`)?.focus({ preventScroll: true }); }
-  else if (d.line) playLine(+d.line); else if (d.spot) { calm(); toSpot(+d.spot); }
+else if (d.iam) iam(d.iam); else if (d.line) playLine(+d.line); else if (d.spot) { calm(); toSpot(+d.spot); }
   else if (d.a) act[d.a](); else if (d.tab) { if (d.tab === 'review' && !getGame(st.id)) st.id = games()[0]?.id; if (d.tab === 'practice' && st.tab !== 'practice' && prac && (only || prac.state !== 'ask' && prac.state !== 'wrong')) prac = null; if (d.tab === 'practice') only = null; st.tab = d.tab; render(); }
   else if (d.board) { setPref('board', d.board); paint(); $(`[data-board=${d.board}]`).focus({ preventScroll: true }); }
   else if (d.demo) hold(+d.demo);

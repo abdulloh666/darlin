@@ -5,6 +5,7 @@ Review your chess games with Stockfish 19, in the browser. There is no server an
 - Practise your own mistakes as puzzles
 - Play against Stockfish
 - Read a position from a screenshot
+- Load a finished game from a Chess.com link (this asks Chess.com's public API for that player's games; nothing else leaves your device)
 
 ## Put it online
 In this repository open **Settings, Pages**, choose **Deploy from a branch**, then **main** and **/ (root)**, and save.
