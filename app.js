@@ -4,7 +4,7 @@ import { badge } from './badges.js';
 import { ORDER, unpack, readBoard, seat, mover, toFen, problem } from './scan.js';
 import { engine, ENGINES } from './engine.js';
 import { loadGames, games, getGame, saveGame, deleteGame, connect, sync } from './store.js';
-import { whyBest, purpose } from './coach.js';
+import { whyBest, purpose, up, say as words } from './coach.js';
 import { LABEL, ERR, winPct, evalText, pvSan, terminal, classify, analyse, VERSION } from './review.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
@@ -163,7 +163,7 @@ function step() { endDemo(); // redraw only what depends on the current move
   const N = $('#note'), lines = `<div id="lines"></div>`;
   if (!st.ply && R) N.innerHTML = report(g);
   else if (!st.ply) N.innerHTML = `<div class="head"><div><h2>${esc(who(g, 'w'))} vs ${esc(who(g, 'b'))}</h2><small>${[g.result !== '*' && g.result, g.date].filter(Boolean).map(esc).join(', ')}</small></div></div><p>${R?.opening ? esc(R.opening[1]) + '. ' : ''}Step through with the buttons or the arrow keys.</p>${lines}`;
-  else N.innerHTML = `<div class="head">${h[i].san.endsWith('#') ? badge('mate') : stale(h[i]) ? badge('stalemate') : m ? badge(m.k) : ''}<div><h2>${num(h[i])}</h2><small>${h[i].san.endsWith('#') ? `Checkmate, ${h[i].color === 'w' ? 'White' : 'Black'} wins` : stale(h[i]) ? 'Stalemate, draw' + (m && ERR.includes(m.k) ? `. ${LABEL[m.k][1]}` : '') : m ? LABEL[m.k][1] : 'Not reviewed yet'}</small></div><output id="ev">${h[i].san.endsWith('#') ? '' : evalText(pos)}</output></div>${m && !h[i].san.endsWith('#') ? `<p>${esc(m.note)}</p>` : ''}${m && ERR.includes(m.k) ? `<div class="row">${mine(g, i) ? '<button data-a="retry" class="go">Try it yourself</button>' : ''}<button data-a="why">Show why</button><button data-a="best">Show best line</button></div>` : ''}${h[i].san.endsWith('#') ? '' : `<div class="row">${m && !ERR.includes(m.k) && !['best', 'book', 'forced'].includes(m.k) && prevPos.lines[0]?.pv[0] !== m.uci ? '<button data-a="best" class="txt" style="padding-left:0">Show best line</button>' : ''}<button data-a="live" class="txt" style="padding-left:0">${prefs.live ? 'Hide engine lines' : 'Show engine lines'}</button></div>`}${lines}`;
+  else N.innerHTML = `<div class="head">${h[i].san.endsWith('#') ? badge('mate') : stale(h[i]) ? badge('stalemate') : m ? badge(m.k) : ''}<div><h2>${up(words(h[i]))}</h2><small>Move ${h[i].before.split(' ')[5]}. ${h[i].san.endsWith('#') ? `Checkmate, ${h[i].color === 'w' ? 'White' : 'Black'} wins` : stale(h[i]) ? 'Stalemate, draw' + (m && ERR.includes(m.k) ? `. ${LABEL[m.k][1]}` : '') : m ? LABEL[m.k][1] : 'Not reviewed yet'}</small></div><output id="ev">${h[i].san.endsWith('#') ? '' : evalText(pos)}</output></div>${m && !h[i].san.endsWith('#') ? `<p>${esc(m.note)}</p>` : ''}${m && ERR.includes(m.k) ? `<div class="row">${mine(g, i) ? '<button data-a="retry" class="go">Try it yourself</button>' : ''}<button data-a="why">Show why</button><button data-a="best">Show best line</button></div>` : ''}${h[i].san.endsWith('#') ? '' : `<div class="row">${m && !ERR.includes(m.k) && !['best', 'book', 'forced'].includes(m.k) && prevPos.lines[0]?.pv[0] !== m.uci ? '<button data-a="best" class="txt" style="padding-left:0">Show best line</button>' : ''}<button data-a="live" class="txt" style="padding-left:0">${prefs.live ? 'Hide engine lines' : 'Show engine lines'}</button></div>`}${lines}`;
   if (prefs.live && busy?.id !== g.id) watch(fen, l => { const el = $('#lines'); if (!el || st.tab !== 'review') return; el.innerHTML = l[0].pv.length ? l.map(x => pvHtml(fen, x)).join('') + `<small class="mut">${esc(engine.name)}, depth ${l[0].depth}</small>` : '<p>The game is over here.</p>'; });
   else watch(null);
   for (const b of document.querySelectorAll('#moves button')) { const on = +b.dataset.ply === st.ply; if (on) { b.setAttribute('aria-current', 'true'); const p = $('#moves'); if (b.offsetTop < p.scrollTop + 10 || b.offsetTop > p.scrollTop + p.clientHeight - 50) p.scrollTop = b.offsetTop - p.clientHeight / 2; } else b.removeAttribute('aria-current'); }
@@ -183,7 +183,7 @@ function stepDemo(n) { if (n < 0 || n > demo.moves.length) return; if (n) sound(
 function drawDemo() {
   const g = getGame(st.id), d = demo, m = d.moves[d.at - 1], flip = st.flip ?? g.you === 'b';
   board.set({ fen: m ? m.after : d.start, flip, last: m ? [m.from, m.to] : [], badge: d.why && d.at === 1 ? { sq: m.to, k: g.review.moves[st.ply - 1].k } : null, movable: null }); setBar(d.ev.cp, flip);
-  $('#note').innerHTML = `<div class="head"><div><h2>${d.why ? 'Why it was a mistake' : 'The better line'}</h2><small>${d.why ? `What can happen after ${d.moves[0].san}` : `If ${d.moves[0].color === 'w' ? 'White' : 'Black'} plays ${d.moves[0].san}`}</small></div><output>${evalText(d.ev)}</output></div>
+  $('#note').innerHTML = `<div class="head"><div><h2>${d.why ? 'Why it was a mistake' : 'The better line'}</h2><small>${d.why ? `What can happen after ${words(d.moves[0])}` : `If ${d.moves[0].color === 'w' ? 'White' : 'Black'} plays ${words(d.moves[0])}`}</small></div><output>${evalText(d.ev)}</output></div>
   <div class="line">${d.moves.map((x, i) => `<button data-demo="${i + 1}"${i + 1 === d.at ? ' aria-current="true"' : ''}>${i && x.color === 'b' ? '' : num(x).split(' ')[0] + ' '}${x.san}</button>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="go" data-a="enddemo">Back to the game</button><button data-a="replay">Play again</button></div>`;
   for (const [a, off] of [['first', !d.at], ['prev', !d.at], ['next', d.at >= d.moves.length], ['last', d.at >= d.moves.length]]) $(`#ctl [data-a=${a}]`).disabled = off;
@@ -272,7 +272,7 @@ function viewBest(pick) {
   $('#ctl').innerHTML = [['spot0', 'Back to the start', 'M6 5v14M18 5l-8 7 8 7', !scan.at], ['spotprev', 'Previous move', 'M15 5l-7 7 7 7', !scan.at], ['spotnext', 'Next move', 'M9 5l7 7-7 7', over]].map(([a, l, d, off]) => `<button data-a="${a}" aria-label="${l}"${off ? ' disabled' : ''}>${svg(d)}</button>`).join('');
   const did = m && purpose(m.before, m, prev, 'middlegame');
   panel.innerHTML = `${scan.path.length ? `<div class="card"><h3 style="margin-top:0">On the board</h3><div class="line">${scan.path.map((x, i) => `<button data-spot="${i + 1}"${i + 1 === scan.at ? ' aria-current="true"' : ''}>${i && x.color === 'b' ? '' : num(x).split(' ')[0] + ' '}${x.san}</button>`).join('')}</div>
-    <p id="did">${m ? `<b>${m.san}</b> ${did || 'is a quiet move with no direct threat'}.` : 'This is your screenshot.'} <span id="drop"></span></p></div>` : ''}
+    <p id="did">${m ? `<b>${up(words(m))}</b>${did ? `: it ${did}` : ' is a quiet move with no direct threat'}.` : 'This is your screenshot.'} <span id="drop"></span></p></div>` : ''}
   <div class="card" id="answer">${scan.auto ? `<h2>Playing the line</h2><p>Watch the board. Each move is explained above.</p><button data-a="calm">Stop here</button>` : `<div class="head"><div><h2 id="sbest" role="status">${T.isCheckmate() ? `Checkmate. ${who === 'w' ? 'Black' : 'White'} wins` : T.isStalemate() ? 'Stalemate. It is a draw' : over ? 'The game is a draw' : 'Stockfish is thinking…'}</h2><small id="stand">${over ? '' : name + ' to move'}</small></div><output id="sev"></output></div>
     ${over ? '' : '<p id="swhy"></p><button class="go" data-a="watchline" id="wl" disabled>Show me on the board</button><h3>Top moves</h3><div id="slines"></div><p class="mut" style="margin:10px 0 0">Tap a line to watch it, or move the pieces yourself to test an idea.</p>'}`}</div>
   <div class="row"><button data-a="editshot">Change the position</button><button data-a="shot">Read another</button></div>${pick}`;
@@ -283,11 +283,11 @@ function viewBest(pick) {
     l = l.filter(x => x.pv.length); if (st.tab !== 'scan' || !scan?.best || here() !== fen || !$('#swhy') || !l.length) return;
     const old = scan.cache.get(fen); if (old && old[0].depth > l[0].depth) l = old; else scan.cache.set(fen, l);
     const top = l[0], mv = pvSan(fen, top.pv, 1)[0], set = (id, v, html) => { const e = $(id); if (e[html ? 'innerHTML' : 'textContent'] !== v) e[html ? 'innerHTML' : 'textContent'] = v; };
-    set('#sbest', `Best move: ${mv.san}`); set('#stand', `${name} to move. ${inWords(top)}`); set('#sev', evalText(top)); set('#swhy', whyBest(fen, l, chance, m)); $('#wl').disabled = false; setBar(top.cp, scan.flip); draw(top.pv[0]);
-    const html = l.map((x, i) => { const f = pvSan(fen, x.pv, 1)[0], p = purpose(fen, f, m, 'middlegame'); return `<button class="pvb" data-line="${i}"><b>${evalText(x)}</b><span>${p ? `<em>${f.san} ${p}</em>` : ''}${lineText(fen, x.pv)}</span></button>`; }).join('') + `<small class="mut">${esc(engine.name)}, depth ${top.depth}</small>`;
+    set('#sbest', `Best move: ${words(mv)}`); set('#stand', `${name} to move. ${inWords(top)}`); set('#sev', evalText(top)); set('#swhy', whyBest(fen, l, chance, m)); $('#wl').disabled = false; setBar(top.cp, scan.flip); draw(top.pv[0]);
+    const html = l.map((x, i) => { const f = pvSan(fen, x.pv, 1)[0], p = purpose(fen, f, m, 'middlegame'); return `<button class="pvb" data-line="${i}"><b>${evalText(x)}</b><span>${p ? `<em>${up(words(f))}: ${p}</em>` : ''}${lineText(fen, x.pv)}</span></button>`; }).join('') + `<small class="mut">${esc(engine.name)}, depth ${top.depth}</small>`;
     if (scan.html !== html || !$('#slines').innerHTML) { const on = document.activeElement?.dataset?.line; $('#slines').innerHTML = scan.html = html; if (on) $(`[data-line="${on}"]`)?.focus({ preventScroll: true }); }
     const was = m && scan.cache.get(m.before)?.[0], best = was && pvSan(m.before, was.pv, 1)[0]; // how good was the move just played?
-    if (was && $('#drop')) { const v = q => m.color === 'w' ? winPct(q.cp) : 100 - winPct(q.cp), gone = v(was) - v(top); set('#drop', best.san === m.san ? 'This was the best move.' : was.m != null && top.m != null && (was.cp > 0) === (top.cp > 0) ? ((was.cp > 0) === (m.color === 'w') ? Math.abs(top.m) >= Math.abs(was.m) ? `Still winning, but ${best.san} was faster.` : 'A good move too.' : Math.abs(top.m) < Math.abs(was.m) ? `${best.san} would have lasted longer.` : 'A good move too.') : gone >= 6 ? `${best.san} was ${gone >= 20 ? 'much ' : ''}better.` : 'A good move too.'); }
+    if (was && $('#drop')) { const v = q => m.color === 'w' ? winPct(q.cp) : 100 - winPct(q.cp), gone = v(was) - v(top); set('#drop', best.san === m.san ? 'This was the best move.' : was.m != null && top.m != null && (was.cp > 0) === (top.cp > 0) ? ((was.cp > 0) === (m.color === 'w') ? Math.abs(top.m) >= Math.abs(was.m) ? `Still winning, but ${words(best)} was faster.` : 'A good move too.' : Math.abs(top.m) < Math.abs(was.m) ? `${up(words(best))} would have lasted longer.` : 'A good move too.') : gone >= 6 ? `${up(words(best))} was ${gone >= 20 ? 'much ' : ''}better.` : 'A good move too.'); }
   };
   if (scan.cache.has(fen)) show(scan.cache.get(fen)); watch(fen, show);
 }
@@ -435,7 +435,7 @@ function viewPractice() {
   panel.innerHTML = `<div class="card"><h2 role="status">${head}</h2>
   ${s === 'ask' ? `<p>In the game you played <b>${num(hm)}</b>, shown by the red arrow. ${LABEL[m.k][1] === 'Blunder' ? 'It was a blunder.' : `It was rated: ${LABEL[m.k][1].toLowerCase()}.`} You are ${g.you === 'w' ? 'White' : 'Black'}. What should you play instead?</p>` : ''}
   ${s === 'wrong' ? `<p>${esc(prac.msg)}</p>` : ''}
-  ${done ? `<p>${s === 'right' && prac.san !== m.best ? `${esc(prac.san)} is good enough. The engine's top choice was ${m.best}. ` : ''}About the move you played: ${esc(m.note)}</p><p class="mut">Best line: ${lineText(prac.fen, pv)}</p><div class="row"><button class="go" data-a="nextp">${only && !only.todo.length ? 'Finish' : 'Next puzzle'}</button><button data-a="ingame">See it in the game</button></div>` : ''}</div>
+  ${done ? `<p>${s === 'right' && prac.san !== m.best ? `${up(words(pvSan(prac.fen, [prac.move], 1)[0]))} is good enough. The engine's top choice was ${words(pvSan(prac.fen, pv, 1)[0])}. ` : ''}About the move you played: ${esc(m.note)}</p><p class="mut">Best line: ${lineText(prac.fen, pv)}</p><div class="row"><button class="go" data-a="nextp">${only && !only.todo.length ? 'Finish' : 'Next puzzle'}</button><button data-a="ingame">See it in the game</button></div>` : ''}</div>
   <p class="mut">${only ? `Puzzle ${only.all - only.todo.length} of ${only.all} from this game.` : `${n} of ${all} to practise today.`} Solve one and it comes back after ${GAPS[0]} day, then ${GAPS.slice(1, 4).join(', ')} days. Miss it and you see it again tomorrow.</p>`;
   keep();
 }
@@ -448,7 +448,7 @@ async function tryMove(mv) {
     let e = terminal(mv.after); if (!e) { const r = await engine.job({ fen: mv.after, go: 'movetime 900', first: true }).promise; e = r.lines[0]; e.reply = r.best; }
     if (prac !== P || P.state !== 'check') return;
     const w = winPct(e.cp), a = g.you === 'w' ? w : 100 - w; ok = winSide(g, P.i) - a < 5;
-    msg = `${mv.san} is ${a > winSide(g, P.i) - 10 ? 'close, but a little too weak' : 'not good enough'}${e.reply ? `. The opponent answers ${pvSan(mv.after, [e.reply], 1)[0]?.san}` : ''}. Try again.`;
+    msg = `${up(words(mv))} is ${a > winSide(g, P.i) - 10 ? 'close, but a little too weak' : 'not good enough'}${e.reply ? `. The opponent answers ${words(pvSan(mv.after, [e.reply], 1)[0])}` : ''}. Try again.`;
   }
   if (ok) { P.state = 'right'; if (!P.tries && !P.hint) grade(true); else grade(false); } else { P.state = 'wrong'; P.msg = msg; P.tries++; }
   if (st.tab === 'practice') viewPractice();
